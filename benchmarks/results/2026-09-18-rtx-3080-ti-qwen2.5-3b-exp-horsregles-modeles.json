@@ -13,7 +13,7 @@
   "versions": {
     "python": "3.12.13",
     "ollama": "0.14.1",
-    "lyra_commit": "9d90bf6",
+    "lyra_commit": "758b647",
     "noyau": "6.18.13-200.fc43.x86_64"
   },
   "modeles": {
@@ -22,15 +22,20 @@
   },
   "jeu": "hors_regles",
   "variantes": [
+    "args_par_regex",
     "arguments_contradictoires",
     "carte_equipements",
     "carte_mots",
+    "double_passe",
+    "entites_vm",
     "exemple_par_spec",
     "exemple_proche",
     "exemples_cibles",
+    "exemples_denon",
     "expansion",
     "lexical",
     "lexique",
+    "lexique_langue",
     "mots_relatifs",
     "poids_rares",
     "recall8",
@@ -43,37 +48,36 @@
   "banc": "RULE_MISS via EPHAISTOS (les regles ne couvrent pas ces requetes)",
   "cas": 51,
   "statuts": {
-    "LLM_FAIL": 18,
-    "LLM_PASS": 33
+    "LLM_PASS": 44,
+    "LLM_FAIL": 7
   },
-  "taux_pass": 0.6471,
-  "score_pondere": 65,
+  "taux_pass": 0.8627,
+  "score_pondere": 86,
   "par_categorie": {
     "CATT": {
-      "LLM_FAIL": 3,
-      "LLM_PASS": 7
+      "LLM_PASS": 9,
+      "LLM_FAIL": 1
     },
     "DENON": {
-      "LLM_PASS": 6,
-      "LLM_FAIL": 4
+      "LLM_PASS": 7,
+      "LLM_FAIL": 3
     },
     "FEDORA": {
-      "LLM_PASS": 6,
-      "LLM_FAIL": 5
+      "LLM_PASS": 9,
+      "LLM_FAIL": 2
     },
     "HUE": {
-      "LLM_PASS": 6,
-      "LLM_FAIL": 4
+      "LLM_PASS": 10
     },
     "TV": {
-      "LLM_FAIL": 2,
-      "LLM_PASS": 8
+      "LLM_PASS": 9,
+      "LLM_FAIL": 1
     }
   },
   "modeles_mesures": {
     "ephaistos": "qwen2.5:3b",
     "lyra": "llama3.2:1b"
   },
-  "duree_s": 569.1,
+  "duree_s": 927.9,
   "duree_inclut_initialisation": true
 }
