@@ -929,7 +929,6 @@ class Lyra:
                     # Premier message: Verification Deep (si disponible)
                     if verify_output and len(verify_output.strip()) > 0:
                         # Nettoyer les codes ANSI et messages comm pour Discord
-                        import re
                         clean_output = re.sub(r'\x1b\[[0-9;]*m', '', verify_output)
                         # Filtrer les lignes d'erreur comm (tri de fichiers)
                         clean_output = '\n'.join(line for line in clean_output.split('\n') if not line.startswith('comm:'))
@@ -961,7 +960,6 @@ class Lyra:
                         func_score = "N/A"
                         ident_score = "N/A"
                         if verify_output:
-                            import re
                             # Nettoyer les codes ANSI avant extraction
                             clean_verify = re.sub(r'\x1b\[[0-9;]*m', '', verify_output)
                             # Format: "FONCTIONNEL:      96/100  (27/28)"
