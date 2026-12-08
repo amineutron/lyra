@@ -137,8 +137,12 @@ python3 installer/install.py
 ## Machine sans Internet : bundle hors ligne
 
 Limite actuelle : le bundle est une commande séparée, pas encore proposée par
-l'installeur, et il n'a pas été rejoué de bout en bout sur une VM sans réseau
-(suivi : issue [#25](https://github.com/amineutron/lyra/issues/25)).
+l'installeur (suivi : issue [#25](https://github.com/amineutron/lyra/issues/25)).
+Rejoué de bout en bout le 2026-12-08 dans une VM Ubuntu 24.04 sans route vers
+Internet (2 cœurs, 2 Go de mémoire) : 177 fichiers vérifiés, installation en
+un peu plus de 5 minutes, `LYRA_OFFLINE=1` répond avec l'Ollama de la VM. Non
+rejoué sur Fedora ni Arch, ni avec les serveurs MCP. Prévoir environ 11 Go de
+disque libre pendant l'installation.
 
 `installer/bundle.py` met dans une seule archive (environ 3 Go) tout ce que
 l'installeur télécharge : modèles Ollama, MiniLM (RAG) et Whisper (micro),
