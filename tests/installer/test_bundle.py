@@ -122,3 +122,65 @@ def test_regression_bundle_python_nu():
     r = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(racine)!r})\n" + garde],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_regression_hf_sans_formats_inutiles(tmp_path, monkeypatch):
+    """2026-12-08 : sans filtre, MiniLM arrivait en 8 formats (onnx, openvino, tf, pytorch)
+    et le bundle passait de 2,9 a 6,8 Go ; seuls les poids safetensors servent."""
+    from fnmatch import fnmatch
+
+    import huggingface_hub
+
+    appels = []
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda repo, **kw: appels.append((repo, kw)))
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "cache-vide"))
+    bundle.ajouter_hf(tmp_path / "hf", [bundle.ST_MODEL, bundle.WHISPER_REPO.format(taille="base")])
+
+    assert [repo for repo, _ in appels] == [bundle.ST_MODEL, "Systran/faster-whisper-base"]
+    for _, kw in appels:
+        motifs = kw["ignore_patterns"]
+        ignore = lambda nom: any(fnmatch(nom, m) for m in motifs)  # noqa: E731
+        for inutile in ("onnx/model_O4.onnx", "openvino/openvino_model.bin", "tf_model.h5", "pytorch_model.bin"):
+            assert ignore(inutile), inutile
+        for utile in ("model.safetensors", "model.bin", "config.json", "tokenizer.json", "1_Pooling/config.json"):
+            assert not ignore(utile), utile
+
+
+def _maison_ollama_fermee(tmp_path: Path) -> Path:
+    """Reproduit /usr/share/ollama apres l'installeur officiel : dossier 750 d'un autre compte."""
+    maison = tmp_path / "usr-share-ollama"
+    maison.mkdir()
+    maison.chmod(0o000)
+    return maison
+
+
+def test_regression_dossier_ollama_systeme_illisible(tmp_path, monkeypatch):
+    """2026-12-08, VM Ubuntu 24.04 : le dossier du service Ollama est ferme a l'utilisateur,
+    le choix de la cible levait PermissionError avant toute copie."""
+    maison = _maison_ollama_fermee(tmp_path)
+    monkeypatch.delenv("OLLAMA_MODELS", raising=False)
+    monkeypatch.setattr(bundle, "OLLAMA_MAISON_SYSTEME", maison)
+    try:
+        assert bundle.dossier_ollama_cible() == maison / ".ollama" / "models"
+    finally:
+        maison.chmod(0o700)
+
+
+def test_regression_copie_sudo_cree_le_dossier_et_rend_au_service(tmp_path, monkeypatch):
+    """Meme VM : .ollama n'existe pas encore (aucun modele tire) ; la copie par sudo doit
+    creer la cible puis la rendre au compte du service, sinon Ollama ne lit pas ses modeles."""
+    maison = _maison_ollama_fermee(tmp_path)
+    src = tmp_path / "src"
+    src.mkdir()
+    commandes = []
+    monkeypatch.setattr(bundle.subprocess, "run", lambda cmd, **kw: commandes.append(cmd))
+    cible = maison / ".ollama" / "models"
+    try:
+        bundle._copier(src, cible)
+    finally:
+        maison.chmod(0o700)
+    assert commandes == [
+        ["sudo", "mkdir", "-p", str(cible)],
+        ["sudo", "cp", "-a", f"{src}/.", str(cible)],
+        ["sudo", "chown", "-R", f"--reference={maison}", str(maison / ".ollama")],
+    ]

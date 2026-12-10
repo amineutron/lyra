@@ -41,6 +41,10 @@ FORMAT = 1
 ST_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 WHISPER_REPO = "Systran/faster-whisper-{taille}"
 VOICE_NAME = _VOICE_BASE.rsplit("/", 1)[-1]
+# Formats de poids que Lyra ne charge jamais (sentence-transformers lit model.safetensors,
+# faster-whisper lit model.bin) : sans ce filtre MiniLM arrive en 8 exemplaires, +3,9 Go.
+HF_IGNORES = ("onnx/*", "openvino/*", "*.h5", "*.ot", "*.msgpack", "pytorch_model.bin")
+OLLAMA_MAISON_SYSTEME = Path("/usr/share/ollama")  # dossier personnel du compte de service
 _OLLAMA_REGISTRY = Path("manifests") / "registry.ollama.ai" / "library"
 
 
@@ -153,7 +157,7 @@ def ajouter_hf(dest: Path, repos: list[str]) -> None:
             shutil.copytree(local, dest / dossier_cache_hf(repo), symlinks=True, dirs_exist_ok=True)
         else:
             print(f"  {repo} : telechargement")
-            snapshot_download(repo, cache_dir=str(dest))
+            snapshot_download(repo, cache_dir=str(dest), ignore_patterns=list(HF_IGNORES))
 
 
 def ajouter_piper(dest: Path) -> None:
@@ -197,20 +201,41 @@ def creer(sortie: Path, parties: tuple[str, ...], whisper: str) -> None:
 
 
 # ---------------------------------------------------------------- installation
+def _ancetre_visible(chemin: Path) -> Path:
+    """Premier dossier existant en remontant depuis `chemin`, parmi ceux que l'utilisateur peut voir.
+
+    Le dossier du service Ollama (750, compte ollama) refuse la traversee : tout ce qui est
+    dessous leve PermissionError, on remonte donc jusqu'au dossier ferme lui-meme.
+    """
+    for candidat in (chemin, *chemin.parents):
+        try:
+            if candidat.exists():
+                return candidat
+        except PermissionError:
+            continue
+    return Path(chemin.anchor)
+
+
 def _copier(src: Path, dst: Path) -> None:
     """Copie un arbre ; passe par sudo si la destination n'est pas inscriptible (dossier du service Ollama)."""
-    parent = dst if dst.exists() else dst.parent
-    if os.access(parent, os.W_OK):
+    ancre = _ancetre_visible(dst)
+    if os.access(ancre, os.W_OK):
         shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True)
-    else:
-        subprocess.run(["sudo", "cp", "-a", f"{src}/.", str(dst)], check=True)
+        return
+    # Sous sudo : creer la cible, copier, puis rendre l'arbre cree au proprietaire du dossier ferme.
+    cree = ancre / dst.relative_to(ancre).parts[0] if dst != ancre else dst
+    subprocess.run(["sudo", "mkdir", "-p", str(dst)], check=True)
+    subprocess.run(["sudo", "cp", "-a", f"{src}/.", str(dst)], check=True)
+    subprocess.run(["sudo", "chown", "-R", f"--reference={ancre}", str(cree)], check=True)
 
 
 def dossier_ollama_cible() -> Path:
     if os.environ.get("OLLAMA_MODELS"):
         return Path(os.environ["OLLAMA_MODELS"])
-    systeme = Path("/usr/share/ollama/.ollama/models")
-    return systeme if systeme.parent.exists() else Path.home() / ".ollama" / "models"
+    # exists() sur le dossier lui-meme : son contenu n'est pas lisible par l'utilisateur courant
+    if OLLAMA_MAISON_SYSTEME.exists():
+        return OLLAMA_MAISON_SYSTEME / ".ollama" / "models"
+    return Path.home() / ".ollama" / "models"
 
 
 def installer(archive: Path, lyra_dir: Path, ollama_dir: Path, hf_dir: Path, piper_dir: Path, pip_ok: bool = True) -> None:
